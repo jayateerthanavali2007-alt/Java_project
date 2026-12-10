@@ -1,0 +1,4 @@
+# Recommended browser TLS/HTTP2 impersonation engine (or fallback to httpx[http2])
+httpx[http2]>=0.27.0
+# Optional (recommended on supported platforms):
+# curl_cffi>=0.7.0
