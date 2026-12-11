@@ -40,20 +40,28 @@ public class DotenvEnvironmentPostProcessor implements EnvironmentPostProcessor,
             return;
         }
         Path envFile = resolveDotenvPath();
-        if (envFile == null) {
-            return;
+        Map<String, Object> parsed = envFile != null ? parseDotenv(envFile) : Map.of();
+        if (!parsed.isEmpty()) {
+            MutablePropertySources sources = environment.getPropertySources();
+            MapPropertySource dotenvSource = new MapPropertySource(PROPERTY_SOURCE_NAME, parsed);
+            if (sources.contains(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME)) {
+                sources.addAfter(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, dotenvSource);
+            } else {
+                sources.addLast(dotenvSource);
+            }
         }
-        Map<String, Object> parsed = parseDotenv(envFile);
-        if (parsed.isEmpty()) {
-            return;
+
+        if (shouldActivateMysqlProfile(environment)) {
+            environment.addActiveProfile("mysql");
         }
-        MutablePropertySources sources = environment.getPropertySources();
-        MapPropertySource dotenvSource = new MapPropertySource(PROPERTY_SOURCE_NAME, parsed);
-        if (sources.contains(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME)) {
-            sources.addAfter(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, dotenvSource);
-        } else {
-            sources.addLast(dotenvSource);
+    }
+
+    static boolean shouldActivateMysqlProfile(ConfigurableEnvironment environment) {
+        if (environment.acceptsProfiles(Profiles.of("test", "mysql"))) {
+            return false;
         }
+        String dbMode = environment.getProperty("DB_MODE", "");
+        return "mysql".equalsIgnoreCase(dbMode.trim());
     }
 
     static Path resolveDotenvPath() {

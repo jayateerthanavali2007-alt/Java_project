@@ -7,18 +7,18 @@ import com.bharatair.dto.AdvisorResponse.AdvisorSupportingDataDto;
 import com.bharatair.dto.AdvisorResponse.ChartSeriesPoint;
 import com.bharatair.dto.AdvisorResponse.RecommendationSummaryDto;
 import com.bharatair.dto.CheapestDatesResponse;
-import com.bharatair.dto.CheapestDatesResponse.CheapestDateDetail;
 import com.bharatair.dto.CheapestDatesResponse.DateRangeDto;
 import com.bharatair.dto.FlightAlternativesResponse;
 import com.bharatair.dto.FlightAlternativesResponse.FlightAlternativeItem;
 import com.bharatair.dto.RouteRecommendationResponse;
-import com.bharatair.dto.RouteRecommendationResponse.BookOrWaitDto;
-import com.bharatair.dto.RouteRecommendationResponse.DealCheckDto;
-import com.bharatair.dto.RouteRecommendationResponse.FareContextDto;
 import com.bharatair.entity.DailyFareStatEntity;
 import com.bharatair.exception.ResourceNotFoundException;
 import com.bharatair.repository.FareStatsRepository;
-import com.bharatair.service.GroqClientService.GroqResult;
+import com.bharatair.service.advisor.AdvisorExplanationStrategy;
+import com.bharatair.service.advisor.AdvisorExplanationStrategy.AdvisorContext;
+import com.bharatair.service.advisor.AdvisorExplanationStrategy.ExplanationResult;
+import com.bharatair.service.advisor.DeterministicAdvisorExplainer;
+import com.bharatair.service.advisor.GroqAdvisorExplainer;
 import com.bharatair.util.RouteParserUtil;
 import com.bharatair.util.RouteParserUtil.RoutePair;
 import com.bharatair.util.StatsMathUtil;
@@ -30,27 +30,30 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 
 /**
- * BharatAir AI Travel Advisor: retrieves verified MySQL analytics and explains them
- * via Groq LLM or a deterministic grounded summary. Ported from backend/advisor.py.
+ * BharatAir AI Travel Advisor: retrieves verified JDBC analytics and delegates explanation
+ * generation polymorphically to {@link AdvisorExplanationStrategy} implementations.
  */
 @Service
 public class TravelAdvisorService {
 
     private final RecommendationService recommendationService;
     private final FareStatsRepository fareStatsRepository;
-    private final GroqClientService groqClientService;
     private final AppProperties appProperties;
+    private final GroqAdvisorExplainer groqAdvisorExplainer;
+    private final DeterministicAdvisorExplainer deterministicAdvisorExplainer;
 
     public TravelAdvisorService(
             RecommendationService recommendationService,
             FareStatsRepository fareStatsRepository,
-            GroqClientService groqClientService,
-            AppProperties appProperties
+            AppProperties appProperties,
+            GroqAdvisorExplainer groqAdvisorExplainer,
+            DeterministicAdvisorExplainer deterministicAdvisorExplainer
     ) {
         this.recommendationService = recommendationService;
         this.fareStatsRepository = fareStatsRepository;
-        this.groqClientService = groqClientService;
         this.appProperties = appProperties;
+        this.groqAdvisorExplainer = groqAdvisorExplainer;
+        this.deterministicAdvisorExplainer = deterministicAdvisorExplainer;
     }
 
     public AdvisorResponse askTravelAdvisor(AdvisorRequest request) {
@@ -96,7 +99,7 @@ public class TravelAdvisorService {
             Integer refForAlt = effBudget != null ? effBudget : effFare;
             alternatives = recommendationService.computeFlightAlternatives(routeCode, request.travelDate(), refForAlt);
         } catch (ResourceNotFoundException ignored) {
-            // Mirror advisor.py: unknown route returns 200 OK with route_found=false
+            // Unknown route returns 200 OK with route_found=false
         }
 
         List<ChartSeriesPoint> chartSeries = new ArrayList<>();
@@ -142,17 +145,29 @@ public class TravelAdvisorService {
         contextPayload.put("potential_savings_inr", cheapestDates != null ? cheapestDates.potentialSavingsInr() : null);
         contextPayload.put("alternatives", contextAlts);
 
-        boolean aiConfigured = !appProperties.getGroq().getApiKey().isEmpty();
-        GroqResult groqResult = aiConfigured ? groqClientService.explainAnalytics(question, contextPayload) : new GroqResult(null, null);
+        AdvisorContext context = new AdvisorContext(
+                question, routeCode, recs, cheapestDates, alternatives, effBudget, contextPayload
+        );
 
-        String explanation;
-        String explanationMode;
-        if (groqResult.text() != null && !groqResult.text().isBlank()) {
-            explanation = groqResult.text();
-            explanationMode = "groq_llm";
-        } else {
-            explanation = buildDeterministicExplanation(question, routeCode, recs, cheapestDates, alternatives, effBudget);
-            explanationMode = "deterministic_java_fallback";
+        boolean aiConfigured = groqAdvisorExplainer.isAvailable();
+        String groqError = null;
+        ExplanationResult chosen = null;
+
+        for (AdvisorExplanationStrategy strategy : List.of(groqAdvisorExplainer, deterministicAdvisorExplainer)) {
+            if (!strategy.isAvailable()) {
+                continue;
+            }
+            ExplanationResult candidate = strategy.explain(context);
+            if (candidate.text() != null && !candidate.text().isBlank()) {
+                chosen = candidate;
+                break;
+            }
+            if (candidate.error() != null) {
+                groqError = candidate.error();
+            }
+        }
+        if (chosen == null) {
+            chosen = deterministicAdvisorExplainer.explain(context);
         }
 
         String resolvedTravelDate = recs != null ? recs.travelDate()
@@ -184,10 +199,9 @@ public class TravelAdvisorService {
                 chartSeries
         );
 
-        boolean aiUsed = groqResult.text() != null && !groqResult.text().isBlank();
         String setupInstructions = aiConfigured
                 ? null
-                : "Optional LLM setup: set GROQ_API_KEY in backend environment variables (and optionally GROQ_MODEL, default llama-3.1-8b-instant). All fare calculations and demo explanations continue working via Java + MySQL.";
+                : "Optional LLM setup: set GROQ_API_KEY in backend environment variables (and optionally GROQ_MODEL, default llama-3.1-8b-instant). All fare calculations and demo explanations continue working via Java + JDBC.";
 
         return new AdvisorResponse(
                 question,
@@ -198,139 +212,13 @@ public class TravelAdvisorService {
                 true,
                 summaryDto,
                 supportingData,
-                explanation,
-                explanationMode,
+                chosen.text(),
+                chosen.mode(),
                 aiConfigured,
-                aiUsed,
+                chosen.aiUsed(),
                 aiConfigured ? "Groq (" + appProperties.getGroq().getModel() + ")" : null,
-                groqResult.error(),
+                groqError,
                 setupInstructions
         );
-    }
-
-    private String buildDeterministicExplanation(
-            String question,
-            String routeCode,
-            RouteRecommendationResponse recs,
-            CheapestDatesResponse cheapestDates,
-            FlightAlternativesResponse alternatives,
-            Integer budgetInr
-    ) {
-        if (recs == null || recs.dealCheck().observationDays() == 0) {
-            return "No sufficient historical fare records were found in Railway MySQL for route " + routeCode
-                    + ". Cannot give a reliable recommendation without observed fare data.";
-        }
-
-        DealCheckDto deal = recs.dealCheck();
-        BookOrWaitDto book = recs.bookOrWait();
-        FareContextDto ctx = recs.fareContext();
-        String qLower = question.toLowerCase(Locale.ROOT);
-        List<String> parts = new ArrayList<>();
-
-        double evalFare = ctx.currentFareInr() != null ? ctx.currentFareInr() : 0.0;
-        parts.add(String.format(
-                Locale.US,
-                "For %s on %s (historical dataset period: %s), the evaluated fare is ₹%s (%s).",
-                routeCode,
-                recs.travelDate(),
-                deal.comparisonPeriod(),
-                StatsMathUtil.formatCommaInt(evalFare),
-                ctx.isLiveAirlineQuote()
-                        ? "user-entered quote"
-                        : "recorded dataset lowest fare — historical snapshot, not a live airline quote"
-        ));
-
-        if ("Not Enough Data".equals(deal.recommendation())
-                || "Not enough data to recommend.".equals(book.displayMessage())) {
-            parts.add(String.format(
-                    Locale.US,
-                    "There is not enough historical data (%d valid days, %d observed flights) to make a confident deal or timing recommendation.",
-                    deal.observationDays(),
-                    deal.observationFlights()
-            ));
-        } else {
-            double pct = deal.percentageDifference() != null ? deal.percentageDifference() : 0.0;
-            double typ = deal.typicalFareInr() != null ? deal.typicalFareInr() : 0.0;
-            parts.add(String.format(
-                    Locale.US,
-                    "Deal check: %s (%+.1f%% vs typical fare ₹%s across %d comparable days and %d flights).",
-                    deal.recommendation(),
-                    pct,
-                    StatsMathUtil.formatCommaInt(typ),
-                    deal.observationDays(),
-                    deal.observationFlights()
-            ));
-            parts.add(String.format(
-                    Locale.US,
-                    "Booking timing: %s (%s confidence). %s",
-                    book.recommendation(),
-                    book.confidence(),
-                    book.reason()
-            ));
-        }
-
-        if (cheapestDates != null
-                && cheapestDates.cheapestDate() != null
-                && (qLower.contains("cheap") || qLower.contains("date") || qLower.contains("range"))) {
-            CheapestDateDetail ch = cheapestDates.cheapestDate();
-            int potSavings = cheapestDates.potentialSavingsInr() != null ? cheapestDates.potentialSavingsInr() : 0;
-            parts.add(String.format(
-                    Locale.US,
-                    "Cheapest recorded date in range (%s to %s): %s (%s) at ₹%s (%s) — potential savings of ₹%s vs %s.",
-                    cheapestDates.requestedRange().startDate(),
-                    cheapestDates.requestedRange().endDate(),
-                    ch.date(),
-                    ch.weekday(),
-                    StatsMathUtil.formatCommaInt(ch.fareInr()),
-                    ch.airline() != null ? ch.airline() : "recorded carrier",
-                    StatsMathUtil.formatCommaInt(potSavings),
-                    cheapestDates.selectedDate()
-            ));
-        }
-
-        if (alternatives != null) {
-            List<FlightAlternativeItem> alts = alternatives.alternatives();
-            if (budgetInr != null) {
-                List<FlightAlternativeItem> budgetAlts = alts.stream()
-                        .filter(a -> a.fareInr() <= budgetInr)
-                        .toList();
-                if (!budgetAlts.isEmpty()) {
-                    FlightAlternativeItem best = budgetAlts.get(0);
-                    parts.add(String.format(
-                            Locale.US,
-                            "Best alternative within your ₹%s budget: %s (%s) on %s at ₹%s (saves ₹%s).",
-                            StatsMathUtil.formatCommaInt(budgetInr),
-                            best.airline(),
-                            best.flightNumber(),
-                            best.travelDate(),
-                            StatsMathUtil.formatCommaInt(best.fareInr()),
-                            StatsMathUtil.formatCommaInt(best.potentialSavingsInr())
-                    ));
-                } else if (qLower.contains("budget") || qLower.contains("alternative")) {
-                    parts.add(String.format(
-                            Locale.US,
-                            "No recorded historical alternatives on %s were found at or below ₹%s.",
-                            routeCode,
-                            StatsMathUtil.formatCommaInt(budgetInr)
-                    ));
-                }
-            } else if (!alts.isEmpty()
-                    && (qLower.contains("alternative") || qLower.contains("save") || qLower.contains("expensive"))) {
-                FlightAlternativeItem best = alts.get(0);
-                parts.add(String.format(
-                        Locale.US,
-                        "Cheapest recorded alternative: %s (%s) on %s at ₹%s, saving ₹%s (%.1f%%).",
-                        best.airline(),
-                        best.flightNumber(),
-                        best.travelDate(),
-                        StatsMathUtil.formatCommaInt(best.fareInr()),
-                        StatsMathUtil.formatCommaInt(best.potentialSavingsInr()),
-                        best.potentialSavingsPct()
-                ));
-            }
-        }
-
-        parts.add("Note: All figures come from historical MySQL records and do not guarantee future prices or live airline availability.");
-        return String.join(" ", parts);
     }
 }

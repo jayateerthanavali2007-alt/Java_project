@@ -1,5 +1,8 @@
-# Java / Maven
+# Java / Maven / Embedded H2 DB
 backend-java/target/
+backend-java/data/
+*.mv.db
+*.trace.db
 *.class
 *.jar
 *.war

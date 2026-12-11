@@ -12,11 +12,15 @@ import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -25,6 +29,8 @@ import java.util.Set;
 import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.stereotype.Service;
 
 /**
@@ -76,12 +82,50 @@ public class DatasetImportService {
                 .toList();
     }
 
+    public List<DatasetSource> discoverDatasetSources() throws IOException {
+        Map<String, DatasetSource> byName = new LinkedHashMap<>();
+        for (Path path : discoverJsonFiles()) {
+            String name = path.getFileName().toString();
+            byName.put(name, new DatasetSource(name, path, null));
+        }
+        PathMatchingResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
+        for (Resource resource : resolver.getResources("classpath*:datasets/india_airfare_index_*.json")) {
+            String name = resource.getFilename();
+            if (name != null && resource.exists() && !byName.containsKey(name)) {
+                byName.put(name, new DatasetSource(name, null, resource));
+            }
+        }
+        return byName.values().stream()
+                .sorted(Comparator.comparing(DatasetSource::fileName))
+                .toList();
+    }
+
+    public ImportSummaryResponse importDataset(DatasetSource source, int batchSize, Integer limit, boolean dryRun) throws IOException {
+        if (source.filePath() != null) {
+            return importDataset(source.filePath(), batchSize, limit, dryRun);
+        }
+        try (InputStream stream = source.openStream()) {
+            return importDataset(stream, source.fileName(), batchSize, limit, dryRun);
+        }
+    }
+
     public ImportSummaryResponse importDataset(Path jsonPath, int batchSize, Integer limit, boolean dryRun) throws IOException {
         if (!Files.exists(jsonPath)) {
             throw new IllegalArgumentException("JSON file not found: " + jsonPath);
         }
+        try (InputStream stream = Files.newInputStream(jsonPath)) {
+            return importDataset(stream, jsonPath.getFileName().toString(), batchSize, limit, dryRun);
+        }
+    }
 
-        log.info("Streaming JSON file: {}", jsonPath.getFileName());
+    public ImportSummaryResponse importDataset(
+            InputStream inputStream,
+            String sourceName,
+            int batchSize,
+            Integer limit,
+            boolean dryRun
+    ) throws IOException {
+        log.info("Streaming JSON dataset: {}", sourceName);
 
         int routesProcessed = 0;
         int routesSkipped = 0;
@@ -95,9 +139,9 @@ public class DatasetImportService {
         List<DailyUpsertRow> dailyBatch = new ArrayList<>();
         List<HighlightUpsertRow> highlightBatch = new ArrayList<>();
 
-        try (JsonParser parser = objectMapper.getFactory().createParser(Files.newBufferedReader(jsonPath))) {
+        try (JsonParser parser = objectMapper.getFactory().createParser(new InputStreamReader(inputStream, StandardCharsets.UTF_8))) {
             if (parser.nextToken() != JsonToken.START_OBJECT) {
-                throw new IllegalArgumentException(jsonPath.getFileName() + ": JSON root must be an object keyed by route code.");
+                throw new IllegalArgumentException(sourceName + ": JSON root must be an object keyed by route code.");
             }
 
             int seenIdx = 0;
@@ -147,7 +191,7 @@ public class DatasetImportService {
         }
 
         return new ImportSummaryResponse(
-                jsonPath.getFileName().toString(),
+                sourceName,
                 dryRun,
                 routesProcessed,
                 routesSkipped,
@@ -156,6 +200,18 @@ public class DatasetImportService {
                 highlightsProcessed,
                 highlightsSkipped
         );
+    }
+
+    public record DatasetSource(String fileName, Path filePath, Resource resource) {
+        public InputStream openStream() throws IOException {
+            if (filePath != null) {
+                return Files.newInputStream(filePath);
+            }
+            if (resource != null) {
+                return resource.getInputStream();
+            }
+            throw new IOException("No file path or classpath resource available for " + fileName);
+        }
     }
 
     private ChunkCounts processRouteChunk(

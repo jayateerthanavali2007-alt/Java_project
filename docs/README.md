@@ -17,37 +17,38 @@ Java_Project/
 ```
 
 Additional guides:
+- [Rubric Architecture Map (OOP, Pure JDBC, H2 & Swing GUI)](RUBRIC_ARCHITECTURE.md)
 - [API Reference](API_REFERENCE.md)
 - [Python Pipeline Architecture](PYTHON_PIPELINE.md)
 - [Cloud Deployment Guide (Vercel + Railway/Docker)](CLOUD_DEPLOYMENT.md)
 
 ## Quick Start
 
-### 1. Database Setup (MySQL 8)
+### 1. Database Modes (Embedded H2 Default Everywhere vs. Optional MySQL)
 
-Run the SQL scripts in `database/` in order:
+- **Default Mode (100% Pure-Java Embedded H2):** Works everywhere (local PC, Swing GUI, and Docker/Railway) with zero external database setup. On first startup, `DatabaseInitializer` creates `./data/bharatair_db` using H2 (`MODE=MySQL;AUTO_SERVER=TRUE`) and automatically seeds `routes`, `daily_fare_stats`, and `flight_highlights` from `datasets/` (or bundled classpath `datasets/` inside the JAR).
+- **Optional MySQL Mode:** Set `DB_MODE=mysql` (or pass `--spring.profiles.active=mysql`) to connect via JDBC to a local or cloud MySQL 8 server instead. If initializing a fresh MySQL database, run:
+  ```sql
+  SOURCE database/bharatair_db.sql;
+  SOURCE database/price_alerts_tables.sql;
+  ```
 
-```sql
-SOURCE database/bharatair_db.sql;
-SOURCE database/price_alerts_tables.sql;
-```
+### 2. Configure & Run the Java Backend & Swing Desktop GUI (`backend-java/`)
 
-- `bharatair_db.sql` creates `routes`, `daily_fare_stats`, and `flight_highlights`.
-- `price_alerts_tables.sql` creates `price_alerts` and `alert_notifications`.
-- On startup, `DatabaseInitializer` also ensures alert tables exist safely (`CREATE TABLE IF NOT EXISTS`) when `bharatair.alerts.ensure-tables-on-startup=true`.
-
-### 2. Configure & Run the Java Backend (`backend-java/`)
-
-1. Copy `backend-java/.env.example` to `backend-java/.env` and set your MySQL credentials (`MYSQLHOST`, `MYSQLPORT`, `MYSQLUSER`, `MYSQLPASSWORD`, `MYSQLDATABASE`) and optional `SMTP_*` / `GROQ_API_KEY` values.
-2. Start the Spring Boot API server (default port `8000`):
-
-```bash
-cd backend-java
-mvn spring-boot:run
-```
-
-- Health check: `GET http://localhost:8000/`
-- Swagger UI: `http://localhost:8000/swagger-ui.html` (or `/docs`)
+1. *(Optional)* Copy `backend-java/.env.example` to `backend-java/.env` (only needed if switching to `DB_MODE=mysql` or configuring `GROQ_API_KEY` / `SMTP_*`).
+2. **Start the Web API server** (default port `8000`):
+   ```bash
+   cd backend-java
+   java -jar target/bharatair-backend-2.0.0.jar
+   ```
+   - Health check: `GET http://localhost:8000/`
+   - Swagger UI: `http://localhost:8000/swagger-ui.html` (or `/docs`)
+3. **Or launch the Java Swing Desktop GUI**:
+   ```bash
+   cd backend-java
+   java -jar target/bharatair-backend-2.0.0.jar --gui
+   ```
+   *(You can also run `com.bharatair.gui.BharatAirSwingApp` directly from your IDE.)*
 
 ### 3. Importing Datasets (On Demand)
 

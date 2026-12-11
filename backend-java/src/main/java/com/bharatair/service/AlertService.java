@@ -11,23 +11,27 @@ import com.bharatair.entity.PriceAlertEntity;
 import com.bharatair.entity.RouteEntity;
 import com.bharatair.exception.BadRequestException;
 import com.bharatair.exception.ResourceNotFoundException;
+import com.bharatair.model.AlertType;
+import com.bharatair.model.NotificationStatus;
 import com.bharatair.repository.AlertRepository;
 import com.bharatair.repository.AlertRepository.ActiveAlertFareRow;
 import com.bharatair.repository.RouteRepository;
 import com.bharatair.service.EmailNotificationService.EmailResult;
+import com.bharatair.service.alert.AlertEvaluationRule;
+import com.bharatair.service.alert.AlertEvaluationRule.EvaluationOutcome;
 import com.bharatair.util.StatsMathUtil;
 import com.bharatair.util.ValidationUtil;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Business service for price drop alert CRUD, evaluation, deduplication, and notifications.
+ * Business service for price drop alert CRUD, polymorphic rule evaluation, deduplication, and notifications.
  */
 @Service
 public class AlertService {
@@ -38,17 +42,23 @@ public class AlertService {
     private final RouteRepository routeRepository;
     private final DatabaseInitializer databaseInitializer;
     private final EmailNotificationService emailNotificationService;
+    private final Map<AlertType, AlertEvaluationRule> ruleRegistry;
 
     public AlertService(
             AlertRepository alertRepository,
             RouteRepository routeRepository,
             DatabaseInitializer databaseInitializer,
-            EmailNotificationService emailNotificationService
+            EmailNotificationService emailNotificationService,
+            List<AlertEvaluationRule> evaluationRules
     ) {
         this.alertRepository = alertRepository;
         this.routeRepository = routeRepository;
         this.databaseInitializer = databaseInitializer;
         this.emailNotificationService = emailNotificationService;
+        this.ruleRegistry = new EnumMap<>(AlertType.class);
+        for (AlertEvaluationRule rule : evaluationRules) {
+            this.ruleRegistry.put(rule.supportedType(), rule);
+        }
     }
 
     public AlertResponse createPriceAlert(CreateAlertRequest request) {
@@ -58,7 +68,7 @@ public class AlertService {
         String cleanEmail = request.customerEmail().trim().toLowerCase(Locale.ROOT);
         String origin = request.originCode().trim().toUpperCase(Locale.ROOT);
         String destination = request.destinationCode().trim().toUpperCase(Locale.ROOT);
-        String alertType = request.alertType().trim();
+        AlertType alertType = AlertType.fromCode(request.alertType());
 
         if (cleanClient.length() < 8) {
             throw new BadRequestException("Invalid client_id.");
@@ -66,13 +76,10 @@ public class AlertService {
         if (!ValidationUtil.isValidEmail(cleanEmail)) {
             throw new BadRequestException("Please enter a valid email address.");
         }
-        if (!"target_fare".equals(alertType) && !"percent_drop".equals(alertType)) {
-            throw new BadRequestException("alert_type must be 'target_fare' or 'percent_drop'.");
-        }
-        if ("target_fare".equals(alertType) && (request.targetFareInr() == null || request.targetFareInr() <= 0)) {
+        if (alertType == AlertType.TARGET_FARE && (request.targetFareInr() == null || request.targetFareInr() <= 0)) {
             throw new BadRequestException("target_fare_inr must be greater than 0.");
         }
-        if ("percent_drop".equals(alertType)
+        if (alertType == AlertType.PERCENT_DROP
                 && (request.percentDrop() == null || request.percentDrop() <= 0 || request.percentDrop() > 95.0)) {
             throw new BadRequestException("percent_drop must be between 0 and 95.");
         }
@@ -90,9 +97,9 @@ public class AlertService {
                 route.originCode(),
                 route.destinationCode(),
                 request.travelDate(),
-                alertType,
-                "target_fare".equals(alertType) ? request.targetFareInr() : null,
-                "percent_drop".equals(alertType) ? StatsMathUtil.round2(request.percentDrop()) : null,
+                alertType.code(),
+                alertType == AlertType.TARGET_FARE ? request.targetFareInr() : null,
+                alertType == AlertType.PERCENT_DROP ? StatsMathUtil.round2(request.percentDrop()) : null,
                 baseline
         );
         return serializeAlert(created, null);
@@ -141,7 +148,6 @@ public class AlertService {
         }
     }
 
-    @Transactional
     public AlertCheckSummaryResponse checkPriceAlerts() {
         databaseInitializer.ensureAlertTables();
         LocalDateTime nowDt = LocalDateTime.now(IST).withNano(0);
@@ -169,59 +175,37 @@ public class AlertService {
             int observedFare = (int) Math.round(rawFare);
             int baseline = alert.baselineFareInr() != null ? alert.baselineFareInr() : observedFare;
 
-            boolean conditionMet = false;
-            String reason = "";
+            AlertType type = AlertType.fromCode(alert.alertType());
+            AlertEvaluationRule rule = ruleRegistry.get(type);
+            EvaluationOutcome outcome = rule != null
+                    ? rule.evaluate(alert, observedFare, baseline)
+                    : EvaluationOutcome.notTriggered();
 
-            if ("target_fare".equals(alert.alertType()) && alert.targetFareInr() != null) {
-                int target = alert.targetFareInr();
-                if (observedFare <= target) {
-                    conditionMet = true;
-                    reason = String.format(
-                            Locale.US,
-                            "Observed fare ₹%s met target <= ₹%s",
-                            StatsMathUtil.formatCommaInt(observedFare),
-                            StatsMathUtil.formatCommaInt(target)
-                    );
-                }
-            } else if ("percent_drop".equals(alert.alertType()) && alert.percentDrop() != null && baseline > 0) {
-                double reqPct = alert.percentDrop();
-                double actualPct = ((baseline - observedFare) / (double) baseline) * 100.0;
-                if (actualPct >= reqPct) {
-                    conditionMet = true;
-                    reason = String.format(
-                            Locale.US,
-                            "Fare dropped %.1f%% from ₹%s to ₹%s (target >= %.1f%%)",
-                            actualPct,
-                            StatsMathUtil.formatCommaInt(baseline),
-                            StatsMathUtil.formatCommaInt(observedFare),
-                            reqPct
-                    );
-                }
-            }
-
-            if (!conditionMet) {
+            if (!outcome.triggered()) {
                 alertRepository.markMonitoring(alert.alertId(), nowDt, observedFare, baseline);
                 continue;
             }
 
+            String reason = outcome.reason();
             triggered++;
 
             Integer lastTrig = alert.lastTriggeredFareInr();
-            if ("sent".equals(alert.notificationStatus()) && lastTrig != null && observedFare >= lastTrig) {
+            if (NotificationStatus.SENT.code().equals(alert.notificationStatus())
+                    && lastTrig != null && observedFare >= lastTrig) {
                 duplicatesSkipped++;
                 alertRepository.markDuplicateChecked(alert.alertId(), nowDt, observedFare);
                 alertRepository.insertNotification(
                         alert.alertId(),
                         observedFare,
                         reason,
-                        "skipped_duplicate",
+                        NotificationStatus.SKIPPED_DUPLICATE.code(),
                         "Already notified at ₹" + StatsMathUtil.formatCommaInt(lastTrig) + "; skipping duplicate.",
                         nowDt
                 );
                 details.add(new AlertCheckDetailDto(
                         alert.alertId(),
                         alert.routeCode(),
-                        "skipped_duplicate",
+                        NotificationStatus.SKIPPED_DUPLICATE.code(),
                         observedFare,
                         null
                 ));
@@ -252,7 +236,7 @@ public class AlertService {
             );
 
             EmailResult emailResult = emailNotificationService.sendEmailNotification(alert.customerEmail(), subject, body);
-            String notifStatus = emailResult.sent() ? "sent" : "failed";
+            String notifStatus = emailResult.sent() ? NotificationStatus.SENT.code() : NotificationStatus.FAILED.code();
             if (emailResult.sent()) {
                 notificationsSent++;
             } else {

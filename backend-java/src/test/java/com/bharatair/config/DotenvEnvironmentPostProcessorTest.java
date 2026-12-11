@@ -13,6 +13,7 @@ import org.springframework.core.env.StandardEnvironment;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DotenvEnvironmentPostProcessorTest {
 
@@ -66,5 +67,19 @@ class DotenvEnvironmentPostProcessorTest {
 
         assertEquals("override-host", env.getProperty("MYSQLHOST"));
         assertEquals("bharatair_db", env.getProperty("MYSQLDATABASE"));
+    }
+
+    @Test
+    void h2RemainsDefaultUnlessMysqlExplicitlyRequested() {
+        StandardEnvironment unsetMode = new StandardEnvironment();
+        assertFalse(DotenvEnvironmentPostProcessor.shouldActivateMysqlProfile(unsetMode));
+
+        StandardEnvironment localDefault = new StandardEnvironment();
+        localDefault.getPropertySources().addFirst(new MapPropertySource("testMap", Map.of("DB_MODE", "h2")));
+        assertFalse(DotenvEnvironmentPostProcessor.shouldActivateMysqlProfile(localDefault));
+
+        StandardEnvironment mysqlExplicit = new StandardEnvironment();
+        mysqlExplicit.getPropertySources().addFirst(new MapPropertySource("testMap", Map.of("DB_MODE", "mysql")));
+        assertTrue(DotenvEnvironmentPostProcessor.shouldActivateMysqlProfile(mysqlExplicit));
     }
 }

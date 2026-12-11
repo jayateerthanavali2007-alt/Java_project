@@ -10,6 +10,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class AppProperties {
 
     private final Cors cors = new Cors();
+    private final Database database = new Database();
     private final Alerts alerts = new Alerts();
     private final Smtp smtp = new Smtp();
     private final Groq groq = new Groq();
@@ -18,6 +19,10 @@ public class AppProperties {
 
     public Cors getCors() {
         return cors;
+    }
+
+    public Database getDatabase() {
+        return database;
     }
 
     public Alerts getAlerts() {
@@ -189,6 +194,18 @@ public class AppProperties {
 
         public void setResultsFile(String resultsFile) {
             this.resultsFile = resultsFile == null ? "" : resultsFile.trim();
+        }
+    }
+
+    public static class Database {
+        private boolean seedIfEmpty = true;
+
+        public boolean isSeedIfEmpty() {
+            return seedIfEmpty;
+        }
+
+        public void setSeedIfEmpty(boolean seedIfEmpty) {
+            this.seedIfEmpty = seedIfEmpty;
         }
     }
 }

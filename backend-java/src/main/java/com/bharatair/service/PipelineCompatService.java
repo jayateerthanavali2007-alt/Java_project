@@ -5,10 +5,12 @@ import com.bharatair.exception.ResourceNotFoundException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 
 /**
@@ -30,14 +32,26 @@ public class PipelineCompatService {
     public Map<String, Object> getAirfareData() throws IOException {
         Path datasetsDir = resolveDatasetsDir();
         Path target = datasetsDir.resolve("india_airfare_index_2026-12-03.json");
-        if (!Files.exists(target)) {
-            throw new ResourceNotFoundException("Airfare JSON file not found");
+        Map<String, Object> data;
+        if (Files.exists(target)) {
+            data = objectMapper.readValue(
+                    target.toFile(),
+                    new TypeReference<Map<String, Object>>() {
+                    }
+            );
+        } else {
+            ClassPathResource resource = new ClassPathResource("datasets/india_airfare_index_2026-12-03.json");
+            if (!resource.exists()) {
+                throw new ResourceNotFoundException("Airfare JSON file not found");
+            }
+            try (InputStream stream = resource.getInputStream()) {
+                data = objectMapper.readValue(
+                        stream,
+                        new TypeReference<Map<String, Object>>() {
+                        }
+                );
+            }
         }
-        Map<String, Object> data = objectMapper.readValue(
-                target.toFile(),
-                new TypeReference<Map<String, Object>>() {
-                }
-        );
         return Map.of(
                 "total_routes", data.size(),
                 "data", data

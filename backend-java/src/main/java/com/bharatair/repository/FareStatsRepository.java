@@ -13,23 +13,56 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.jdbc.core.JdbcTemplate;
+import javax.sql.DataSource;
 import org.springframework.stereotype.Repository;
 
 /**
- * Repository for reading daily fare statistics, index basket observations, and comparisons.
+ * Pure JDBC repository for reading daily fare statistics, index basket observations, and comparisons.
  */
 @Repository
-public class FareStatsRepository {
+public class FareStatsRepository extends AbstractJdbcRepository<DailyFareStatEntity, Long> {
 
-    private final JdbcTemplate jdbcTemplate;
+    public FareStatsRepository(DataSource dataSource) {
+        super(dataSource);
+    }
 
-    public FareStatsRepository(JdbcTemplate jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    @Override
+    public Optional<DailyFareStatEntity> findById(Long dailyId) {
+        if (dailyId == null) {
+            return Optional.empty();
+        }
+        return queryOne(
+                """
+                SELECT daily_id, route_id, departure_date, flight_count,
+                       mean_inr, median_inr, mode_inr, std_dev_inr,
+                       variance_inr, iqr_inr, min_inr, max_inr
+                FROM daily_fare_stats
+                WHERE daily_id = ?
+                """,
+                dailyId
+        );
+    }
+
+    @Override
+    public List<DailyFareStatEntity> findAll() {
+        return queryList(
+                """
+                SELECT daily_id, route_id, departure_date, flight_count,
+                       mean_inr, median_inr, mode_inr, std_dev_inr,
+                       variance_inr, iqr_inr, min_inr, max_inr
+                FROM daily_fare_stats
+                ORDER BY departure_date, route_id
+                """
+        );
+    }
+
+    @Override
+    public long count() {
+        return queryCount("daily_fare_stats");
     }
 
     public List<DailyFareStatEntity> findByRouteIdOrdered(long routeId) {
-        return jdbcTemplate.query(
+        return queryList(
                 """
                 SELECT daily_id, route_id, departure_date, flight_count,
                        mean_inr, median_inr, mode_inr, std_dev_inr,
@@ -38,24 +71,22 @@ public class FareStatsRepository {
                 WHERE route_id = ?
                 ORDER BY departure_date
                 """,
-                this::mapDailyStat,
                 routeId
         );
     }
 
     public Optional<LocalDate> findLatestDepartureDate() {
-        LocalDate latest = jdbcTemplate.queryForObject(
+        return queryOne(
                 "SELECT MAX(departure_date) FROM daily_fare_stats",
                 (rs, rowNum) -> {
                     Date d = rs.getDate(1);
                     return d != null ? d.toLocalDate() : null;
                 }
         );
-        return Optional.ofNullable(latest);
     }
 
     public List<LatestFareItem> findLatestFaresByDate(LocalDate departureDate) {
-        return jdbcTemplate.query(
+        return queryList(
                 """
                 SELECT r.route_code, r.origin_code, r.destination_code,
                        d.departure_date, d.flight_count, d.mean_inr, d.median_inr,
@@ -110,7 +141,7 @@ public class FareStatsRepository {
                 ORDER BY d.departure_date, r.route_code
                 """;
 
-        return jdbcTemplate.query(
+        return queryList(
                 sql,
                 (rs, rowNum) -> new FareSearchItem(
                         rs.getString("route_code"),
@@ -131,7 +162,7 @@ public class FareStatsRepository {
     }
 
     public List<RouteComparisonItem> findRouteComparison() {
-        return jdbcTemplate.query(
+        return queryList(
                 """
                 SELECT r.route_code, r.origin_code, r.destination_code,
                        ROUND(AVG(d.mean_inr), 2) AS average_fare,
@@ -154,7 +185,7 @@ public class FareStatsRepository {
     }
 
     public FreshnessRow findFreshnessSummary() {
-        return jdbcTemplate.queryForObject(
+        return queryOne(
                 """
                 SELECT COUNT(DISTINCT route_id) AS total_routes,
                        COUNT(*) AS total_daily_records,
@@ -174,7 +205,7 @@ public class FareStatsRepository {
                             latest != null ? latest.toLocalDate() : null
                     );
                 }
-        );
+        ).orElse(new FreshnessRow(0, 0, 0L, null, null));
     }
 
     public List<BasketObservationRow> findBasketObservations(Collection<String> routeCodes) {
@@ -191,7 +222,7 @@ public class FareStatsRepository {
                 )
                 ORDER BY d.departure_date, r.route_code
                 """;
-        return jdbcTemplate.query(
+        return queryList(
                 sql,
                 (rs, rowNum) -> new BasketObservationRow(
                         rs.getString("route_code"),
@@ -207,7 +238,7 @@ public class FareStatsRepository {
     }
 
     public List<CheapestDateRow> findCheapestDateRows(long routeId) {
-        return jdbcTemplate.query(
+        return queryList(
                 """
                 SELECT d.departure_date, d.flight_count, d.min_inr, d.mean_inr, d.median_inr,
                        h.airline AS cheapest_airline, h.flight_number AS cheapest_flight_number
@@ -232,7 +263,8 @@ public class FareStatsRepository {
         );
     }
 
-    private DailyFareStatEntity mapDailyStat(ResultSet rs, int rowNum) throws SQLException {
+    @Override
+    protected DailyFareStatEntity mapRow(ResultSet rs, int rowNum) throws SQLException {
         return new DailyFareStatEntity(
                 rs.getLong("daily_id"),
                 rs.getLong("route_id"),
@@ -247,16 +279,6 @@ public class FareStatsRepository {
                 getNullableDouble(rs, "min_inr"),
                 getNullableDouble(rs, "max_inr")
         );
-    }
-
-    private static Double getNullableDouble(ResultSet rs, String column) throws SQLException {
-        Object val = rs.getObject(column);
-        return val == null ? null : ((Number) val).doubleValue();
-    }
-
-    private static Long getNullableLong(ResultSet rs, String column) throws SQLException {
-        Object val = rs.getObject(column);
-        return val == null ? null : ((Number) val).longValue();
     }
 
     public record FreshnessRow(

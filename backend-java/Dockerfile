@@ -13,7 +13,7 @@ WORKDIR /app
 
 RUN groupadd --system appgroup && useradd --system --gid appgroup appuser
 COPY --from=build /app/target/bharatair-backend-*.jar app.jar
-RUN chown appuser:appgroup app.jar
+RUN mkdir -p /app/data && chown -R appuser:appgroup /app
 
 USER appuser
 EXPOSE 8000

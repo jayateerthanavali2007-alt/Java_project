@@ -2,38 +2,57 @@ package com.bharatair.repository;
 
 import com.bharatair.entity.AlertNotificationEntity;
 import com.bharatair.entity.PriceAlertEntity;
+import com.bharatair.exception.JdbcDatabaseException;
+import java.sql.Connection;
 import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.support.GeneratedKeyHolder;
-import org.springframework.jdbc.support.KeyHolder;
+import javax.sql.DataSource;
 import org.springframework.stereotype.Repository;
 
 /**
- * Repository for managing price alerts and notification logs in MySQL.
+ * Pure JDBC repository for managing price alerts and notification logs.
  */
 @Repository
-public class AlertRepository {
+public class AlertRepository extends AbstractJdbcRepository<PriceAlertEntity, Long> {
 
-    private final JdbcTemplate jdbcTemplate;
+    public AlertRepository(DataSource dataSource) {
+        super(dataSource);
+    }
 
-    public AlertRepository(JdbcTemplate jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    @Override
+    public Optional<PriceAlertEntity> findById(Long alertId) {
+        return alertId == null ? Optional.empty() : findById(alertId.longValue());
+    }
+
+    public Optional<PriceAlertEntity> findById(long alertId) {
+        return queryOne("SELECT * FROM price_alerts WHERE alert_id = ?", alertId);
+    }
+
+    @Override
+    public List<PriceAlertEntity> findAll() {
+        return queryList("SELECT * FROM price_alerts ORDER BY created_at DESC, alert_id DESC");
+    }
+
+    @Override
+    public long count() {
+        return queryCount("price_alerts");
     }
 
     public Optional<Integer> lookupBaselineFare(long routeId, LocalDate travelDate) {
-        List<Integer> rows = jdbcTemplate.query(
+        List<Integer> rows = queryList(
                 """
                 SELECT min_inr, mean_inr, flight_count
                 FROM daily_fare_stats
@@ -44,10 +63,9 @@ public class AlertRepository {
                     if (fc <= 0) {
                         return null;
                     }
-                    Object minObj = rs.getObject("min_inr");
-                    Object meanObj = rs.getObject("mean_inr");
-                    Double raw = minObj != null ? ((Number) minObj).doubleValue()
-                            : (meanObj != null ? ((Number) meanObj).doubleValue() : null);
+                    Double minVal = getNullableDouble(rs, "min_inr");
+                    Double meanVal = getNullableDouble(rs, "mean_inr");
+                    Double raw = minVal != null ? minVal : meanVal;
                     if (raw == null || raw <= 0.0) {
                         return null;
                     }
@@ -71,18 +89,16 @@ public class AlertRepository {
             Double percentDrop,
             Integer baselineFareInr
     ) {
-        KeyHolder keyHolder = new GeneratedKeyHolder();
-        jdbcTemplate.update(con -> {
-            PreparedStatement ps = con.prepareStatement(
-                    """
-                    INSERT INTO price_alerts
-                        (client_id, customer_email, route_code, origin_code, destination_code,
-                         travel_date, alert_type, target_fare_inr, percent_drop, baseline_fare_inr,
-                         is_active, last_observed_fare_inr, notification_status)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 'pending')
-                    """,
-                    Statement.RETURN_GENERATED_KEYS
-            );
+        String sql = """
+                INSERT INTO price_alerts
+                    (client_id, customer_email, route_code, origin_code, destination_code,
+                     travel_date, alert_type, target_fare_inr, percent_drop, baseline_fare_inr,
+                     is_active, last_observed_fare_inr, notification_status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 'pending')
+                """;
+        long generatedId;
+        try (Connection conn = openConnection();
+             PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, clientId);
             ps.setString(2, customerEmail);
             ps.setString(3, routeCode);
@@ -93,77 +109,49 @@ public class AlertRepository {
             if (targetFareInr != null) {
                 ps.setInt(8, targetFareInr);
             } else {
-                ps.setNull(8, java.sql.Types.INTEGER);
+                ps.setNull(8, Types.INTEGER);
             }
             if (percentDrop != null) {
                 ps.setDouble(9, percentDrop);
             } else {
-                ps.setNull(9, java.sql.Types.DECIMAL);
+                ps.setNull(9, Types.DECIMAL);
             }
             if (baselineFareInr != null) {
                 ps.setInt(10, baselineFareInr);
                 ps.setInt(11, baselineFareInr);
             } else {
-                ps.setNull(10, java.sql.Types.INTEGER);
-                ps.setNull(11, java.sql.Types.INTEGER);
+                ps.setNull(10, Types.INTEGER);
+                ps.setNull(11, Types.INTEGER);
             }
-            return ps;
-        }, keyHolder);
+            ps.executeUpdate();
 
-        Number key = extractGeneratedKey(keyHolder, "alert_id");
-        if (key == null) {
-            throw new IllegalStateException("Failed to retrieve generated alert_id");
+            try (ResultSet keys = ps.getGeneratedKeys()) {
+                generatedId = readAlertGeneratedId(keys);
+            }
+        } catch (SQLException ex) {
+            throw new JdbcDatabaseException("JDBC insert alert failed: " + ex.getMessage(), ex);
         }
-        return findById(key.longValue()).orElseThrow();
-    }
-
-    private static Number extractGeneratedKey(KeyHolder keyHolder, String columnName) {
-        Map<String, Object> keys = keyHolder.getKeys();
-        if (keys != null && !keys.isEmpty()) {
-            for (Map.Entry<String, Object> entry : keys.entrySet()) {
-                if (columnName.equalsIgnoreCase(entry.getKey()) && entry.getValue() instanceof Number n) {
-                    return n;
-                }
-            }
-            if (keys.size() == 1) {
-                Object only = keys.values().iterator().next();
-                if (only instanceof Number n) {
-                    return n;
-                }
-            }
-        }
-        return keyHolder.getKey();
-    }
-
-    public Optional<PriceAlertEntity> findById(long alertId) {
-        List<PriceAlertEntity> rows = jdbcTemplate.query(
-                "SELECT * FROM price_alerts WHERE alert_id = ?",
-                this::mapAlert,
-                alertId
-        );
-        return rows.stream().findFirst();
+        return findById(generatedId).orElseThrow();
     }
 
     public List<PriceAlertEntity> findByClient(String clientId, String customerEmail) {
         if (customerEmail != null && !customerEmail.isBlank()) {
-            return jdbcTemplate.query(
+            return queryList(
                     """
                     SELECT * FROM price_alerts
                     WHERE client_id = ? AND customer_email = ?
                     ORDER BY created_at DESC, alert_id DESC
                     """,
-                    this::mapAlert,
                     clientId.trim(),
                     customerEmail.trim().toLowerCase()
             );
         }
-        return jdbcTemplate.query(
+        return queryList(
                 """
                 SELECT * FROM price_alerts
                 WHERE client_id = ?
                 ORDER BY created_at DESC, alert_id DESC
                 """,
-                this::mapAlert,
                 clientId.trim()
         );
     }
@@ -181,7 +169,7 @@ public class AlertRepository {
                 )
                 ORDER BY sent_at DESC, notification_id DESC
                 """;
-        List<AlertNotificationEntity> rows = jdbcTemplate.query(
+        List<AlertNotificationEntity> rows = queryList(
                 sql,
                 (rs, rowNum) -> new AlertNotificationEntity(
                         rs.getLong("notification_id"),
@@ -197,14 +185,14 @@ public class AlertRepository {
 
         Map<Long, List<AlertNotificationEntity>> grouped = new LinkedHashMap<>();
         for (AlertNotificationEntity item : rows) {
-            grouped.computeIfAbsent(item.alertId(), k -> new java.util.ArrayList<>()).add(item);
+            grouped.computeIfAbsent(item.alertId(), k -> new ArrayList<>()).add(item);
         }
         return grouped;
     }
 
     public Optional<PriceAlertEntity> updateStatus(long alertId, String clientId, boolean isActive) {
         int activeBit = isActive ? 1 : 0;
-        jdbcTemplate.update(
+        executeUpdate(
                 """
                 UPDATE price_alerts
                 SET is_active = ?,
@@ -220,17 +208,15 @@ public class AlertRepository {
                 alertId,
                 clientId.trim()
         );
-        List<PriceAlertEntity> rows = jdbcTemplate.query(
+        return queryOne(
                 "SELECT * FROM price_alerts WHERE alert_id = ? AND client_id = ?",
-                this::mapAlert,
                 alertId,
                 clientId.trim()
         );
-        return rows.stream().findFirst();
     }
 
     public boolean deleteAlert(long alertId, String clientId) {
-        int affected = jdbcTemplate.update(
+        int affected = executeUpdate(
                 "DELETE FROM price_alerts WHERE alert_id = ? AND client_id = ?",
                 alertId,
                 clientId.trim()
@@ -239,7 +225,7 @@ public class AlertRepository {
     }
 
     public List<ActiveAlertFareRow> findActiveAlertsWithCurrentFares() {
-        return jdbcTemplate.query(
+        return queryList(
                 """
                 SELECT a.*, d.min_inr, d.mean_inr, d.flight_count
                 FROM price_alerts a
@@ -250,7 +236,7 @@ public class AlertRepository {
                 ORDER BY a.alert_id ASC
                 """,
                 (rs, rowNum) -> new ActiveAlertFareRow(
-                        mapAlert(rs, rowNum),
+                        mapRow(rs, rowNum),
                         getNullableDouble(rs, "min_inr"),
                         getNullableDouble(rs, "mean_inr"),
                         getNullableInt(rs, "flight_count")
@@ -259,7 +245,7 @@ public class AlertRepository {
     }
 
     public void markCheckedNoData(long alertId, LocalDateTime checkedAt) {
-        jdbcTemplate.update(
+        executeUpdate(
                 "UPDATE price_alerts SET last_checked_at = ? WHERE alert_id = ?",
                 Timestamp.valueOf(checkedAt),
                 alertId
@@ -267,7 +253,7 @@ public class AlertRepository {
     }
 
     public void markMonitoring(long alertId, LocalDateTime checkedAt, int observedFare, int baseline) {
-        jdbcTemplate.update(
+        executeUpdate(
                 """
                 UPDATE price_alerts
                 SET last_checked_at = ?,
@@ -287,7 +273,7 @@ public class AlertRepository {
     }
 
     public void markDuplicateChecked(long alertId, LocalDateTime checkedAt, int observedFare) {
-        jdbcTemplate.update(
+        executeUpdate(
                 "UPDATE price_alerts SET last_checked_at = ?, last_observed_fare_inr = ? WHERE alert_id = ?",
                 Timestamp.valueOf(checkedAt),
                 observedFare,
@@ -302,7 +288,7 @@ public class AlertRepository {
             int baseline,
             String notifStatus
     ) {
-        jdbcTemplate.update(
+        executeUpdate(
                 """
                 UPDATE price_alerts
                 SET last_checked_at = ?,
@@ -332,22 +318,31 @@ public class AlertRepository {
             String errorMessage,
             LocalDateTime sentAt
     ) {
-        jdbcTemplate.update(
-                """
+        String sql = """
                 INSERT INTO alert_notifications
                     (alert_id, observed_fare_inr, trigger_reason, status, error_message, sent_at)
                 VALUES (?, ?, ?, ?, ?, ?)
-                """,
-                alertId,
-                observedFare,
-                triggerReason,
-                status,
-                errorMessage,
-                Timestamp.valueOf(sentAt)
-        );
+                """;
+        try (Connection conn = openConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, alertId);
+            ps.setInt(2, observedFare);
+            ps.setString(3, triggerReason);
+            ps.setString(4, status);
+            if (errorMessage != null) {
+                ps.setString(5, errorMessage);
+            } else {
+                ps.setNull(5, Types.VARCHAR);
+            }
+            ps.setTimestamp(6, Timestamp.valueOf(sentAt));
+            ps.executeUpdate();
+        } catch (SQLException ex) {
+            throw new JdbcDatabaseException("JDBC insert notification failed: " + ex.getMessage(), ex);
+        }
     }
 
-    private PriceAlertEntity mapAlert(ResultSet rs, int rowNum) throws SQLException {
+    @Override
+    protected PriceAlertEntity mapRow(ResultSet rs, int rowNum) throws SQLException {
         return new PriceAlertEntity(
                 rs.getLong("alert_id"),
                 rs.getString("client_id"),
@@ -370,18 +365,17 @@ public class AlertRepository {
         );
     }
 
-    private static LocalDateTime toLocalDateTime(Timestamp ts) {
-        return ts != null ? ts.toLocalDateTime() : null;
-    }
-
-    private static Integer getNullableInt(ResultSet rs, String column) throws SQLException {
-        Object val = rs.getObject(column);
-        return val == null ? null : ((Number) val).intValue();
-    }
-
-    private static Double getNullableDouble(ResultSet rs, String column) throws SQLException {
-        Object val = rs.getObject(column);
-        return val == null ? null : ((Number) val).doubleValue();
+    private static long readAlertGeneratedId(ResultSet keys) throws SQLException {
+        if (keys == null || !keys.next()) {
+            throw new IllegalStateException("Failed to retrieve generated alert_id");
+        }
+        int colCount = keys.getMetaData().getColumnCount();
+        for (int i = 1; i <= colCount; i++) {
+            if ("alert_id".equalsIgnoreCase(keys.getMetaData().getColumnLabel(i))) {
+                return keys.getLong(i);
+            }
+        }
+        return keys.getLong(1);
     }
 
     public record ActiveAlertFareRow(

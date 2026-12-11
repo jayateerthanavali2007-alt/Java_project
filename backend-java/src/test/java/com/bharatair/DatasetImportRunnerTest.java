@@ -2,6 +2,7 @@ package com.bharatair;
 
 import com.bharatair.service.DatasetImportRunner;
 import com.bharatair.service.DatasetImportService;
+import com.bharatair.service.DatasetImportService.DatasetSource;
 import com.bharatair.dto.ImportSummaryResponse;
 import java.nio.file.Path;
 import java.util.List;
@@ -29,7 +30,8 @@ class DatasetImportRunnerTest {
         runner.run(new DefaultApplicationArguments());
 
         verify(importService, never()).discoverJsonFiles();
-        verify(importService, never()).importDataset(any(), anyInt(), any(), anyBoolean());
+        verify(importService, never()).importDataset(any(Path.class), anyInt(), any(), anyBoolean());
+        verify(importService, never()).importDataset(any(DatasetSource.class), anyInt(), any(), anyBoolean());
         assertFalse(BharatAirApplication.isCliImportMode(new String[]{}));
         assertFalse(BharatAirApplication.isCliImportMode(new String[]{"--server.port=8000"}));
     }

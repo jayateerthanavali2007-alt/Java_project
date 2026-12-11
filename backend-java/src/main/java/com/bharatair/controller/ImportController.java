@@ -7,11 +7,11 @@ import com.bharatair.exception.BadRequestException;
 import com.bharatair.exception.ResourceNotFoundException;
 import com.bharatair.service.AlertService;
 import com.bharatair.service.DatasetImportService;
+import com.bharatair.service.DatasetImportService.DatasetSource;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -48,8 +48,8 @@ public class ImportController {
 
     @GetMapping("/files")
     public Map<String, Object> listAvailableDatasets() throws IOException {
-        List<String> files = datasetImportService.discoverJsonFiles().stream()
-                .map(path -> path.getFileName().toString())
+        List<String> files = datasetImportService.discoverDatasetSources().stream()
+                .map(DatasetSource::fileName)
                 .toList();
         return Map.of(
                 "datasets_dir", appProperties.getDatasets().getDir(),
@@ -71,16 +71,16 @@ public class ImportController {
             @RequestParam(value = "dry_run", defaultValue = "false") boolean dryRun,
             @RequestParam(value = "check_alerts", defaultValue = "false") boolean checkAlerts
     ) throws IOException {
-        List<Path> discovered = datasetImportService.discoverJsonFiles();
-        List<Path> targets;
+        List<DatasetSource> discovered = datasetImportService.discoverDatasetSources();
+        List<DatasetSource> targets;
 
         if (file != null && !file.isBlank()) {
             String requestedName = file.trim();
             if (requestedName.contains("/") || requestedName.contains("\\") || requestedName.contains("..")) {
                 throw new BadRequestException("file must be a dataset filename without path separators.");
             }
-            Path matched = discovered.stream()
-                    .filter(p -> p.getFileName().toString().equals(requestedName))
+            DatasetSource matched = discovered.stream()
+                    .filter(s -> s.fileName().equals(requestedName))
                     .findFirst()
                     .orElseThrow(() -> new ResourceNotFoundException("Dataset file not found: " + requestedName));
             targets = List.of(matched);
@@ -92,7 +92,7 @@ public class ImportController {
         }
 
         List<ImportSummaryResponse> summaries = new ArrayList<>(targets.size());
-        for (Path target : targets) {
+        for (DatasetSource target : targets) {
             summaries.add(datasetImportService.importDataset(target, batchSize, limit, dryRun));
         }
 
