@@ -1,6 +1,6 @@
 # Python Pipeline Architecture & Retained Components
 
-During the migration from Python FastAPI to Spring Boot (`backend-java/`), web serving, MySQL ingestion, recommendations, alerts, and the AI travel advisor were moved to Java. Two Python sub-pipelines remain in `python-pipeline/` by design.
+During the migration from Python FastAPI to Spring Boot (`backend-java/`), web serving, H2 database ingestion via JDBC, recommendations, alerts, and the AI travel advisor were moved to Java. Two Python sub-pipelines remain in `python-pipeline/` by design.
 
 ## 1. Retained Components
 
@@ -20,7 +20,7 @@ During the migration from Python FastAPI to Spring Boot (`backend-java/`), web s
 | Legacy Python Component | Java Replacement |
 | :--- | :--- |
 | FastAPI web server & endpoints | Spring Boot controllers in `com.bharatair.controller` |
-| JSON-to-MySQL importer (`import_json.py`) | `DatasetImportService`, `ImportRepository`, `ImportController`, `DatasetImportRunner` (`--import`) |
+| JSON-to-database importer (`import_json.py`) | `DatasetImportService`, `ImportRepository`, `ImportController`, `DatasetImportRunner` (`--import`) |
 | Alert evaluator (`check_alerts.py`) | `AlertService`, `AlertScheduler`, `EmailNotificationService`, `AlertController` |
 | Index & recommendation engine (`analytics.py`) | `AirfareIndexService`, `RecommendationService`, `StatsMathUtil` |
 | AI Travel Advisor (`advisor.py`) | `TravelAdvisorService`, `GroqClientService`, `RouteParserUtil` |

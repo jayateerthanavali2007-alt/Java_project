@@ -1,6 +1,6 @@
 # BharatAir Index — Cloud Deployment Guide
 
-Deploy BharatAir Index for a permanent 24/7 shareable link using **Vercel** (frontend) + **Railway** or any Docker host (Java backend + MySQL), while keeping `localhost` working unchanged.
+Deploy BharatAir Index for a permanent 24/7 shareable link using **Vercel** (frontend) + **Railway** or any Docker host (Java backend with Embedded Pure-Java H2), while keeping `localhost` working unchanged.
 
 ## Localhost Compatibility
 
@@ -25,15 +25,11 @@ Deploying to the cloud **does not break `localhost`**:
 
 ---
 
-## Step 1: Choose Cloud Database Mode (Pure Java H2 vs. Railway MySQL)
+## Step 1: Embedded Pure-Java H2 Database (Zero External DB Service)
 
-- **Option A — 100% Pure Java Embedded H2 (Default, No External DB Service Needed):**
-  - `backend-java` defaults to embedded H2 everywhere and bundles the seed JSON datasets inside `src/main/resources/datasets/`.
-  - No Railway MySQL service is required; all `369` routes and `4,305` daily fare records auto-seed into `/app/data/bharatair_db` on startup.
-  - *(Optional)* Attach a Railway Volume mounted at `/app/data` if you want newly created Price Alerts to persist across container redeploys.
-
-- **Option B — Managed Railway MySQL (Optional):**
-  - If you prefer an external MySQL database, provision Railway MySQL, import `bharatair_db` via `mysqldump`, link `MYSQLHOST`, `MYSQLPORT`, `MYSQLUSER`, `MYSQLPASSWORD`, `MYSQLDATABASE` to the backend service, and set `DB_MODE=mysql`.
+- `backend-java` uses **100% Pure-Java Embedded H2** via `java.sql.*` JDBC everywhere (local and cloud) and bundles the seed JSON datasets inside `src/main/resources/datasets/`.
+- No external database service (such as Railway MySQL) is required; all `369` routes and `4,305` daily fare records auto-seed into `/app/data/bharatair_db` (`BHARATAIR_H2_PATH`) on container startup.
+- *(Optional)* Attach a Railway Volume mounted at `/app/data` if you want newly created Price Alerts to persist across container redeploys.
 
 ---
 
@@ -47,16 +43,17 @@ Deploying to the cloud **does not break `localhost`**:
 ### Railway Setup
 1. Add a new service from your GitHub repo on Railway.
 2. Set **Root Directory** to `backend-java`.
-3. Set **Environment Variables**:
-   - **If using pure Java H2 (default):** no database variables are required (optionally set `CORS_ORIGINS=https://<your-frontend-domain>.vercel.app`, `GROQ_API_KEY`, `SMTP_*`).
-   - **If using Railway MySQL:** set `DB_MODE=mysql` and link `MYSQLHOST`, `MYSQLPORT`, `MYSQLUSER`, `MYSQLPASSWORD`, `MYSQLDATABASE` from your MySQL service (`DB_USE_SSL=false`).
+3. Set **Environment Variables** *(all optional for basic operation)*:
+   - `CORS_ORIGINS=https://<your-frontend-domain>.vercel.app` (if using a custom frontend domain)
+   - `GROQ_API_KEY` (optional LLM explanations for the Travel Advisor)
+   - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` (optional price-drop emails)
 4. Generate a public domain in Railway Networking (for example, `https://bharatair-api.up.railway.app`).
 5. Verify health & API docs:
    - `https://<your-backend-domain>/` → `{"message":"BharatAir Index Backend is running!"}`
    - `https://<your-backend-domain>/api/routes` → JSON route list
    - `https://<your-backend-domain>/swagger-ui.html` → Swagger UI
 
-*(If deploying to another Docker host such as Render or Fly.io, point the service at `backend-java/Dockerfile`, set `PORT` if required, and supply the same MySQL and `CORS_ORIGINS` variables.)*
+*(If deploying to another Docker host such as Render or Fly.io, point the service at `backend-java/Dockerfile`, set `PORT` if required, and supply `CORS_ORIGINS` plus any optional `GROQ_API_KEY` / `SMTP_*` variables.)*
 
 ---
 

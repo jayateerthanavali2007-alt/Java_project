@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * Represents a row in the MySQL `price_alerts` table.
+ * Represents a row in the Embedded H2 `price_alerts` table.
  */
 public record PriceAlertEntity(
         long alertId,

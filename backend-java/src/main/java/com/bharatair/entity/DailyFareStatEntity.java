@@ -3,7 +3,7 @@ package com.bharatair.entity;
 import java.time.LocalDate;
 
 /**
- * Represents a row in the MySQL `daily_fare_stats` table.
+ * Represents a row in the Embedded H2 `daily_fare_stats` table.
  */
 public record DailyFareStatEntity(
         long dailyId,

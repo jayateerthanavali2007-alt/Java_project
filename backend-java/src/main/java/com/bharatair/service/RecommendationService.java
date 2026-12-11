@@ -44,7 +44,7 @@ public class RecommendationService {
 
     private static final DateTimeFormatter MIN_TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
     private static final String HISTORICAL_DISCLAIMER =
-            "Based on historical MySQL records only; future airfare movements are not guaranteed.";
+            "Based on historical H2 database records only; future airfare movements are not guaranteed.";
 
     private final RouteRepository routeRepository;
     private final FareStatsRepository fareStatsRepository;
@@ -401,7 +401,7 @@ public class RecommendationService {
             return new CheapestDatesResponse(
                     route,
                     "historical_estimate",
-                    "Historical fare estimates from Railway MySQL (not currently bookable live fares).",
+                    "Historical fare estimates from Embedded Java H2 (not currently bookable live fares).",
                     null,
                     null,
                     selectedDate != null ? selectedDate.toString() : null,
@@ -520,7 +520,7 @@ public class RecommendationService {
         return new CheapestDatesResponse(
                 route,
                 "historical_estimate",
-                "Historical fare estimates from Railway MySQL (not currently bookable live fares).",
+                "Historical fare estimates from Embedded Java H2 (not currently bookable live fares).",
                 new DateRangeDto(minAvail.toString(), maxAvail.toString()),
                 new DateRangeDto(effStart.toString(), effEnd.toString()),
                 resolvedTargetDate.toString(),
@@ -595,7 +595,7 @@ public class RecommendationService {
                     referenceSource,
                     null,
                     "historical_estimate",
-                    "Historical fare observations from Railway MySQL (not live bookable flights).",
+                    "Historical fare observations from Embedded Java H2 (not live bookable flights).",
                     "No reference fare available for the selected date to compare alternatives.",
                     List.of()
             );
@@ -679,7 +679,7 @@ public class RecommendationService {
                 referenceSource,
                 targetAirline,
                 "historical_estimate",
-                "Historical fare observations from Railway MySQL (not live bookable flights).",
+                "Historical fare observations from Embedded Java H2 (not live bookable flights).",
                 message,
                 alternatives
         );

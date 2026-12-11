@@ -92,7 +92,7 @@ export default function PriceAlerts({ airports = [], defaultOrigin = 'BLR', defa
         <div>
           <h1>Price Drop Notifications</h1>
           <p className="page-subtitle">
-            Create route & travel-date alerts stored in Railway MySQL. Alerts are evaluated on demand or when the scheduled Spring Boot job (<code>AlertScheduler</code>) runs—even when this website is closed.
+            Create route & travel-date alerts stored in Embedded Java H2. Alerts are evaluated on demand or when the scheduled Spring Boot job (<code>AlertScheduler</code>) runs—even when this website is closed.
           </p>
         </div>
         <button className="search-button" onClick={handleRunCheck} style={{ marginTop: 0 }}>

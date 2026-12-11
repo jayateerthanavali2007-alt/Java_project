@@ -11,7 +11,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
 /**
- * Explicit CLI trigger for importing scraped JSON datasets into MySQL.
+ * Explicit CLI trigger for importing scraped JSON datasets into Embedded H2 via JDBC.
  * Runs ONLY when `--import` is passed on the command line (never on normal startup).
  *
  * Examples:

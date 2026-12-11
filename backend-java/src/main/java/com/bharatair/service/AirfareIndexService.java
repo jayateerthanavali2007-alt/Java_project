@@ -26,7 +26,7 @@ import java.util.TreeMap;
 import org.springframework.stereotype.Service;
 
 /**
- * Computes the 18-route weighted BharatAir Composite Index from MySQL daily_fare_stats.
+ * Computes the 18-route weighted BharatAir Composite Index from Embedded H2 daily_fare_stats.
  * Direct Java port of compute_airfare_index in backend/analytics.py.
  */
 @Service
@@ -100,7 +100,7 @@ public class AirfareIndexService {
                 freshnessRow != null ? freshnessRow.totalRoutes() : 0,
                 freshnessRow != null ? freshnessRow.totalDailyRecords() : 0,
                 freshnessRow != null ? freshnessRow.totalFlightsObserved() : 0L,
-                "Railway MySQL (daily_fare_stats)"
+                "Embedded Java H2 (daily_fare_stats)"
         );
 
         if (rawRows.isEmpty()) {

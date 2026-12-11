@@ -10,7 +10,7 @@ export default function CarbonAnalytics({ flights = [], routeCode = '' }) {
   }
   const chartData = [...map.values()].map((item) => ({ airline: item.airline, avg_co2: Number((item.total / item.count).toFixed(1)) })).sort((a, b) => a.avg_co2 - b.avg_co2);
   return <div className="page-content">
-    <h1>Carbon Analytics {routeCode ? `· ${routeCode}` : ''}</h1><p className="page-subtitle">Compare estimated emissions per passenger from Railway MySQL flight highlights. CO₂ values depend on source data and methodology.</p>
+    <h1>Carbon Analytics {routeCode ? `· ${routeCode}` : ''}</h1><p className="page-subtitle">Compare estimated emissions per passenger from Embedded Java H2 flight highlights. CO₂ values depend on source data and methodology.</p>
     {chartData[0] && <div className="insight-card carbon-insight"><span>LOWEST AVERAGE EMISSIONS IN THIS DATA</span><h2>{chartData[0].airline}</h2><p><strong>{chartData[0].avg_co2} kg CO₂</strong> average in the selected route records.</p></div>}
     <section className="chart-container"><div className="chart-title"><div><h3>Average CO₂ by Airline</h3><p>Estimated kg CO₂ per passenger</p></div><span className="chart-tag">kg CO₂</span></div>
       {chartData.length ? <div className="chart"><ResponsiveContainer width="100%" height="100%"><BarChart data={chartData}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="airline" /><YAxis /><Tooltip formatter={(value) => `${value} kg CO₂`} /><Bar dataKey="avg_co2" name="Average CO₂" fill="#16a34a" /></BarChart></ResponsiveContainer></div> : <p className="demo-note">No CO₂ data is available. Include a co2_kg or carbon_kg field in your flight records.</p>}

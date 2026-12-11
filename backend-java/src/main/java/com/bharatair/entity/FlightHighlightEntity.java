@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * Represents a row in the MySQL `flight_highlights` table.
+ * Represents a row in the Embedded H2 `flight_highlights` table.
  */
 public record FlightHighlightEntity(
         long highlightId,

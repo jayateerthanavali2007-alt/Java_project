@@ -3,7 +3,7 @@ package com.bharatair.entity;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
- * Represents a row in the MySQL `routes` table.
+ * Represents a row in the Embedded H2 `routes` table.
  */
 public record RouteEntity(
         @JsonProperty("route_id") long routeId,

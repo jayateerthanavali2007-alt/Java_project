@@ -19,7 +19,7 @@ export default function Sidebar({ activeTab, setActiveTab }) {
           <Icon size={18} /><span>{label}</span>
         </button>
       ))}
-      <div className="sidebar-bottom"><span className="status-dot" /> Live Spring Boot · MySQL</div>
+      <div className="sidebar-bottom"><span className="status-dot" /> Live Spring Boot · Java H2</div>
     </aside>
   );
 }

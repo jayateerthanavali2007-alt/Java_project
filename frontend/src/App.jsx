@@ -88,12 +88,12 @@ export default function App() {
         setRecommendations(recs);
         setCheapestDates(cheapDates);
         setAlternatives(alts);
-        setMessage(`Loaded ${history.length} days of Railway MySQL data for ${from} → ${to}.`);
+        setMessage(`Loaded ${history.length} days of Embedded Java H2 data for ${from} → ${to}.`);
       } else {
         setRecommendations(null);
         setCheapestDates(null);
         setAlternatives(null);
-        setMessage(`No MySQL records found for ${from} → ${to}.`);
+        setMessage(`No database records found for ${from} → ${to}.`);
       }
     } catch (err) {
       setRecommendations(null);

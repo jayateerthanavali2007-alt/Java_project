@@ -50,18 +50,6 @@ public class DotenvEnvironmentPostProcessor implements EnvironmentPostProcessor,
                 sources.addLast(dotenvSource);
             }
         }
-
-        if (shouldActivateMysqlProfile(environment)) {
-            environment.addActiveProfile("mysql");
-        }
-    }
-
-    static boolean shouldActivateMysqlProfile(ConfigurableEnvironment environment) {
-        if (environment.acceptsProfiles(Profiles.of("test", "mysql"))) {
-            return false;
-        }
-        String dbMode = environment.getProperty("DB_MODE", "");
-        return "mysql".equalsIgnoreCase(dbMode.trim());
     }
 
     static Path resolveDotenvPath() {

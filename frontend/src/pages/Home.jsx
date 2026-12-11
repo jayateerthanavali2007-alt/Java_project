@@ -55,7 +55,7 @@ export default function Home({
         <div>
           <span className="eyebrow">DOMESTIC ECONOMY AIRFARE INTELLIGENCE</span>
           <h1>Track Indian Flight Fares</h1>
-          <p>Explore fare trends, cheapest dates, flight alternatives, customer recommendations, and carbon estimates from Railway MySQL.</p>
+          <p>Explore fare trends, cheapest dates, flight alternatives, customer recommendations, and carbon estimates from Embedded Java H2.</p>
         </div>
         <div className="welcome-plane">✈</div>
       </section>
@@ -75,14 +75,14 @@ export default function Home({
             <small>{airfareIndex.latest.active_routes}/{airfareIndex.latest.total_basket_routes} basket routes active</small>
           </div>
           <div className="kpi-tile">
-            <span>ROUTES &amp; FLIGHTS IN MYSQL</span>
+            <span>ROUTES &amp; FLIGHTS IN H2 DB</span>
             <strong>{airfareIndex.data_freshness?.total_routes_in_db ?? '—'} routes</strong>
             <small>{(airfareIndex.data_freshness?.total_flights_observed || 0).toLocaleString('en-IN')} flights observed</small>
           </div>
           <div className="kpi-tile">
             <span>DATASET WINDOW (HISTORICAL)</span>
             <strong>{airfareIndex.data_freshness?.earliest_departure_date} → {airfareIndex.data_freshness?.latest_departure_date}</strong>
-            <small>Calculated live from Railway MySQL</small>
+            <small>Calculated live from Embedded Java H2</small>
           </div>
         </section>
       )}
@@ -119,7 +119,7 @@ export default function Home({
 
       <section className="home-grid">
         <div className="calendar-panel">
-          <div className="section-heading"><div><h3>Travel Date Snapshot</h3><p>Choose a date in your MySQL dataset</p></div><CalendarDays size={20} /></div>
+          <div className="section-heading"><div><h3>Travel Date Snapshot</h3><p>Choose a date in your H2 database</p></div><CalendarDays size={20} /></div>
           <input className="date-input" type="date" value={date} onChange={(event) => setDate(event.target.value)} />
           {selected ? (
             <p className="helper-text">
@@ -405,7 +405,7 @@ export default function Home({
             </ResponsiveContainer>
           </div>
         ) : (
-          <p className="demo-note">No fare history for {origin} → {destination} in MySQL.</p>
+          <p className="demo-note">No fare history for {origin} → {destination} in database.</p>
         )}
       </section>
 

@@ -34,7 +34,7 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.stereotype.Service;
 
 /**
- * Streaming JSON dataset validator and batch MySQL upserter.
+ * Streaming JSON dataset validator and batch JDBC H2 upserter.
  * Java replacement for backend/import_json.py using Jackson JsonParser + JDBC batchUpdate.
  */
 @Service

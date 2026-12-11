@@ -47,7 +47,7 @@ All error responses use FastAPI-compatible JSON:
 
 | Method | Path | Body | Description |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/advisor/ask` | `AdvisorRequest` JSON (`question`, `origin`, `destination`, `travel_date`, `start_date`, `end_date`, `budget_inr`, `current_fare`) | Answers travel questions using MySQL analytics, explained via Groq LLM if `GROQ_API_KEY` is configured or deterministic Java summary otherwise |
+| `POST` | `/api/advisor/ask` | `AdvisorRequest` JSON (`question`, `origin`, `destination`, `travel_date`, `start_date`, `end_date`, `budget_inr`, `current_fare`) | Answers travel questions using Embedded H2 analytics, explained via Groq LLM if `GROQ_API_KEY` is configured or deterministic Java summary otherwise |
 
 ## Price Drop Alerts
 
@@ -64,7 +64,7 @@ All error responses use FastAPI-compatible JSON:
 | Method | Path | Params | Description |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/import/files` | — | List discovered `india_airfare_index_*.json` files |
-| `POST` | `/api/import` | `file`, `batch_size` (default `500`), `limit`, `dry_run` (default `false`), `check_alerts` (default `false`) | Stream-validate and batch upsert dataset JSON files into MySQL |
+| `POST` | `/api/import` | `file`, `batch_size` (default `500`), `limit`, `dry_run` (default `false`), `check_alerts` (default `false`) | Stream-validate and batch upsert dataset JSON files into Embedded H2 via JDBC |
 
 ## Python Pipeline Compatibility
 

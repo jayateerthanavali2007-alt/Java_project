@@ -13,7 +13,6 @@ import org.springframework.core.env.StandardEnvironment;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DotenvEnvironmentPostProcessorTest {
 
@@ -24,20 +23,20 @@ class DotenvEnvironmentPostProcessorTest {
     void parsesDotenvQuotesCommentsBomAndBackslashes() throws Exception {
         Path envFile = tempDir.resolve(".env");
         String content = "\uFEFF# Comment line\n"
-                + "MYSQLHOST=localhost\n"
-                + "export MYSQLPORT=3306\n"
-                + "MYSQLUSER='root'\n"
-                + "MYSQLPASSWORD=\"p@ss\\word!\"\n"
+                + "BHARATAIR_H2_PATH=./data/bharatair_db\n"
+                + "export PORT=8000\n"
+                + "SMTP_USER='alerts@example.com'\n"
+                + "GROQ_API_KEY=\"secret\\key!\"\n"
                 + "EMPTY_KEY=\n"
-                + "MYSQLDATABASE=bharatair_db\n";
+                + "CORS_ORIGINS=http://localhost:5173\n";
         Files.writeString(envFile, content, StandardCharsets.UTF_8);
 
         Map<String, Object> parsed = DotenvEnvironmentPostProcessor.parseDotenv(envFile);
-        assertEquals("localhost", parsed.get("MYSQLHOST"));
-        assertEquals("3306", parsed.get("MYSQLPORT"));
-        assertEquals("root", parsed.get("MYSQLUSER"));
-        assertEquals("p@ss\\word!", parsed.get("MYSQLPASSWORD"));
-        assertEquals("bharatair_db", parsed.get("MYSQLDATABASE"));
+        assertEquals("./data/bharatair_db", parsed.get("BHARATAIR_H2_PATH"));
+        assertEquals("8000", parsed.get("PORT"));
+        assertEquals("alerts@example.com", parsed.get("SMTP_USER"));
+        assertEquals("secret\\key!", parsed.get("GROQ_API_KEY"));
+        assertEquals("http://localhost:5173", parsed.get("CORS_ORIGINS"));
         assertFalse(parsed.containsKey("EMPTY_KEY"));
     }
 
@@ -57,29 +56,15 @@ class DotenvEnvironmentPostProcessorTest {
         StandardEnvironment env = new StandardEnvironment();
         env.getPropertySources().addFirst(
                 new MapPropertySource(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
-                        Map.of("MYSQLHOST", "override-host"))
+                        Map.of("BHARATAIR_H2_PATH", "/app/data/bharatair_db"))
         );
         env.getPropertySources().addAfter(
                 StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
                 new MapPropertySource(DotenvEnvironmentPostProcessor.PROPERTY_SOURCE_NAME,
-                        Map.of("MYSQLHOST", "dotenv-host", "MYSQLDATABASE", "bharatair_db"))
+                        Map.of("BHARATAIR_H2_PATH", "./data/bharatair_db", "PORT", "8000"))
         );
 
-        assertEquals("override-host", env.getProperty("MYSQLHOST"));
-        assertEquals("bharatair_db", env.getProperty("MYSQLDATABASE"));
-    }
-
-    @Test
-    void h2RemainsDefaultUnlessMysqlExplicitlyRequested() {
-        StandardEnvironment unsetMode = new StandardEnvironment();
-        assertFalse(DotenvEnvironmentPostProcessor.shouldActivateMysqlProfile(unsetMode));
-
-        StandardEnvironment localDefault = new StandardEnvironment();
-        localDefault.getPropertySources().addFirst(new MapPropertySource("testMap", Map.of("DB_MODE", "h2")));
-        assertFalse(DotenvEnvironmentPostProcessor.shouldActivateMysqlProfile(localDefault));
-
-        StandardEnvironment mysqlExplicit = new StandardEnvironment();
-        mysqlExplicit.getPropertySources().addFirst(new MapPropertySource("testMap", Map.of("DB_MODE", "mysql")));
-        assertTrue(DotenvEnvironmentPostProcessor.shouldActivateMysqlProfile(mysqlExplicit));
+        assertEquals("/app/data/bharatair_db", env.getProperty("BHARATAIR_H2_PATH"));
+        assertEquals("8000", env.getProperty("PORT"));
     }
 }

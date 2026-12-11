@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Explicit on-demand REST endpoints for importing scraped airfare JSON files into MySQL.
+ * Explicit on-demand REST endpoints for importing scraped airfare JSON files into Embedded H2 via JDBC.
  * Imports never execute automatically on server startup.
  */
 @Validated

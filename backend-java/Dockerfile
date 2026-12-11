@@ -15,6 +15,9 @@ RUN groupadd --system appgroup && useradd --system --gid appgroup appuser
 COPY --from=build /app/target/bharatair-backend-*.jar app.jar
 RUN mkdir -p /app/data && chown -R appuser:appgroup /app
 
+ENV BHARATAIR_H2_PATH=/app/data/bharatair_db \
+    BHARATAIR_SEED_IF_EMPTY=true
+
 USER appuser
 EXPOSE 8000
 

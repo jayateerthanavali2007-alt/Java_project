@@ -6,8 +6,7 @@ This guide maps the Java implementation in `backend-java/` directly to core OOP,
 
 ## 1. Database & Pure JDBC (`java.sql.*`)
 
-- **Default Database (100% Pure Java Embedded H2):** Configured in `backend-java/src/main/resources/application.properties` (`jdbc:h2:file:./data/bharatair_db;MODE=MySQL;DATABASE_TO_LOWER=TRUE;AUTO_SERVER=TRUE`). On first launch (both locally and inside Docker), `DatabaseInitializer` creates all 5 tables (`routes`, `daily_fare_stats`, `flight_highlights`, `price_alerts`, `alert_notifications`) and automatically seeds them from filesystem `datasets/` or bundled classpath `datasets/india_airfare_index_*.json`.
-- **Optional MySQL Mode:** Activates `application-mysql.properties` when `DB_MODE=mysql` or `--spring.profiles.active=mysql` is explicitly set.
+- **Database Provider (100% Pure-Java Embedded H2):** Configured in `backend-java/src/main/resources/application.properties` (`jdbc:h2:file:${BHARATAIR_H2_PATH:./data/bharatair_db};MODE=MySQL;DATABASE_TO_LOWER=TRUE;AUTO_SERVER=TRUE`). On first launch (both locally and inside Docker), `DatabaseInitializer` creates all 5 tables (`routes`, `daily_fare_stats`, `flight_highlights`, `price_alerts`, `alert_notifications`) and automatically seeds them from filesystem `datasets/` or bundled classpath `datasets/india_airfare_index_*.json`.
 - **Core JDBC Implementation (No `JdbcTemplate` in repositories):**
   - `com.bharatair.repository.JdbcRepository<T, ID>` — Generic DAO interface.
   - `com.bharatair.repository.JdbcRowMapper<T>` — `@FunctionalInterface` mapping `ResultSet` rows.

@@ -3,7 +3,7 @@ package com.bharatair.entity;
 import java.time.LocalDateTime;
 
 /**
- * Represents a row in the MySQL `alert_notifications` table.
+ * Represents a row in the Embedded H2 `alert_notifications` table.
  */
 public record AlertNotificationEntity(
         long notificationId,

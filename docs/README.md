@@ -1,19 +1,18 @@
 # BharatAir Index (SIH26056) — Project Documentation
 
-BharatAir Index is an Indian domestic economy airfare intelligence platform combining a **Java 21 / Spring Boot 3** REST API, a **React + Vite** dashboard, **MySQL** storage, scraped airfare JSON datasets, and a **Python** data scraping and CSV analytics pipeline.
+BharatAir Index is an Indian domestic economy airfare intelligence platform combining a **Java 21 / Spring Boot 3** REST API + **Swing Desktop GUI**, **100% Pure-Java Embedded H2** storage via Pure JDBC (`java.sql.*`), a **React + Vite** dashboard, scraped airfare JSON datasets, and a **Python** data scraping and CSV analytics pipeline.
 
 ## Repository Structure
 
 ```text
 Java_Project/
-├── backend-java/         # Spring Boot 3.4.3 / Java 21 REST API & analytics backend
+├── backend-java/         # Spring Boot 3.4.3 / Java 21 REST API, Pure JDBC H2 & Swing GUI
 ├── frontend/             # React 18 + Vite 6 dashboard
-├── database/             # MySQL schema definitions (core tables + price alerts)
 ├── datasets/             # Scraped airfare JSON datasets and dead_routes_cache.json
 ├── python-pipeline/      # Retained Google Flights scraper & offline CSV analytics pipeline
 │   ├── scraper/          # Async HTTP/2 scraper (WebScraper.py)
 │   └── analytics/        # Index/statistics CSV generator & backend compat client
-└── docs/                 # Project, API, pipeline, and cloud deployment documentation
+└── docs/                 # Project, API, pipeline, rubric, and cloud deployment documentation
 ```
 
 Additional guides:
@@ -24,18 +23,14 @@ Additional guides:
 
 ## Quick Start
 
-### 1. Database Modes (Embedded H2 Default Everywhere vs. Optional MySQL)
+### 1. Database Provider (100% Pure-Java Embedded H2 via Pure JDBC)
 
-- **Default Mode (100% Pure-Java Embedded H2):** Works everywhere (local PC, Swing GUI, and Docker/Railway) with zero external database setup. On first startup, `DatabaseInitializer` creates `./data/bharatair_db` using H2 (`MODE=MySQL;AUTO_SERVER=TRUE`) and automatically seeds `routes`, `daily_fare_stats`, and `flight_highlights` from `datasets/` (or bundled classpath `datasets/` inside the JAR).
-- **Optional MySQL Mode:** Set `DB_MODE=mysql` (or pass `--spring.profiles.active=mysql`) to connect via JDBC to a local or cloud MySQL 8 server instead. If initializing a fresh MySQL database, run:
-  ```sql
-  SOURCE database/bharatair_db.sql;
-  SOURCE database/price_alerts_tables.sql;
-  ```
+- **Zero External Database Required:** Both local runs (REST API + Swing GUI) and cloud/Docker deployments (Railway) store data in Embedded Pure-Java H2 (`./data/bharatair_db` locally, `/app/data/bharatair_db` in Docker).
+- **Automatic Schema & Seed:** On first startup when `routes` is empty, `DatabaseInitializer` creates all 5 relational tables (`routes`, `daily_fare_stats`, `flight_highlights`, `price_alerts`, `alert_notifications`) and seeds them from `datasets/` (or bundled classpath `src/main/resources/datasets/` inside the JAR).
 
 ### 2. Configure & Run the Java Backend & Swing Desktop GUI (`backend-java/`)
 
-1. *(Optional)* Copy `backend-java/.env.example` to `backend-java/.env` (only needed if switching to `DB_MODE=mysql` or configuring `GROQ_API_KEY` / `SMTP_*`).
+1. *(Optional)* Copy `backend-java/.env.example` to `backend-java/.env` if you want to configure `GROQ_API_KEY`, `SMTP_*` email alerts, or custom `CORS_ORIGINS`.
 2. **Start the Web API server** (default port `8000`):
    ```bash
    cd backend-java

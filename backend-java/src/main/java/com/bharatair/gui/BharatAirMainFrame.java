@@ -91,7 +91,7 @@ public class BharatAirMainFrame extends JFrame {
         header.setBackground(new Color(17, 24, 39));
         header.setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
 
-        JLabel title = new JLabel("BharatAir Index · Pure Java JDBC + Embedded H2 / MySQL");
+        JLabel title = new JLabel("BharatAir Index · Pure Java JDBC + Embedded H2");
         title.setForeground(Color.WHITE);
         title.setFont(new Font("SansSerif", Font.BOLD, 16));
 

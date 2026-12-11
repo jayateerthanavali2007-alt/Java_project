@@ -4,7 +4,7 @@ const inr = (value) => `₹${Math.round(Number(value) || 0).toLocaleString('en-I
 export default function PriceHistory({ data = [], historyData = [], routeCode = '' }) {
   const bestDay = [...data].sort((a, b) => a.avg_fare - b.avg_fare)[0];
   return <div className="page-content">
-    <div className="page-heading"><div><h1>Price History {routeCode ? `· ${routeCode}` : ''}</h1><p className="page-subtitle">Compare average and minimum economy fares by weekday from Railway MySQL.</p></div></div>
+    <div className="page-heading"><div><h1>Price History {routeCode ? `· ${routeCode}` : ''}</h1><p className="page-subtitle">Compare average and minimum economy fares by weekday from Embedded Java H2.</p></div></div>
     {bestDay && <div className="insight-card"><span>LOWEST AVERAGE WEEKDAY</span><h2>{bestDay.day}</h2><p>Average fare {inr(bestDay.avg_fare)} · Average minimum {inr(bestDay.min_fare)}</p></div>}
     <section className="chart-container"><div className="chart-title"><div><h3>Average Fare by Weekday</h3><p>Mean and minimum fare grouped by weekday</p></div><span className="chart-tag">INR</span></div>
       {data.length ? <div className="chart"><ResponsiveContainer width="100%" height="100%"><BarChart data={data}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="day" /><YAxis tickFormatter={(value) => `₹${value}`} /><Tooltip formatter={inr} /><Legend /><Bar dataKey="avg_fare" name="Average Fare" fill="#4f46e5" /><Bar dataKey="min_fare" name="Minimum Fare" fill="#10b981" /></BarChart></ResponsiveContainer></div> : <p className="demo-note">Weekday chart will appear when daily fare data is available.</p>}

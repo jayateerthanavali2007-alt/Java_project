@@ -19,13 +19,10 @@ import org.springframework.stereotype.Component;
 /**
  * Pure JDBC database initializer using {@link Connection}, {@link Statement}, and {@link DatabaseMetaData}.
  *
- * <ul>
- *   <li>On embedded H2: safely creates all 5 core/alert tables and seeds `routes`, `daily_fare_stats`,
- *       and `flight_highlights` from `datasets/india_airfare_index_*.json` ONLY when `routes` is empty
- *       and `bharatair.database.seed-if-empty=true`.</li>
- *   <li>On MySQL: safely ensures `price_alerts` and `alert_notifications` tables exist without altering
- *       existing tables or data.</li>
- * </ul>
+ * <p>On embedded Java H2, safely creates all 5 core and alert tables (plus alert indexes) and seeds
+ * {@code routes}, {@code daily_fare_stats}, and {@code flight_highlights} from
+ * {@code datasets/india_airfare_index_*.json} ONLY when {@code routes} is empty and
+ * {@code bharatair.database.seed-if-empty=true}.
  */
 @Component
 public class DatabaseInitializer {
@@ -121,7 +118,9 @@ public class DatabaseInitializer {
                 sent_at DATETIME NOT NULL,
                 CONSTRAINT fk_notif_alert FOREIGN KEY (alert_id) REFERENCES price_alerts(alert_id) ON DELETE CASCADE
             )
-            """
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_alerts_active ON price_alerts (is_active, route_code, travel_date)",
+            "CREATE INDEX IF NOT EXISTS idx_alerts_client ON price_alerts (client_id, customer_email)"
     );
 
     private final DataSource dataSource;
@@ -172,9 +171,6 @@ public class DatabaseInitializer {
                     stmt.execute(ddl);
                 }
             }
-            if (!isH2) {
-                ensureMysqlIndexes(conn);
-            }
         } catch (SQLException ex) {
             throw new IllegalStateException("Failed during JDBC schema initialization: " + ex.getMessage(), ex);
         }
@@ -214,38 +210,6 @@ public class DatabaseInitializer {
             return rs.next() ? rs.getLong(1) : 0L;
         } catch (SQLException ex) {
             return 0L;
-        }
-    }
-
-    private void ensureMysqlIndexes(Connection conn) {
-        try {
-            if (indexCount(conn, "idx_alerts_active") == 0) {
-                try (Statement stmt = conn.createStatement()) {
-                    stmt.execute("CREATE INDEX idx_alerts_active ON price_alerts (is_active, route_code, travel_date)");
-                }
-            }
-            if (indexCount(conn, "idx_alerts_client") == 0) {
-                try (Statement stmt = conn.createStatement()) {
-                    stmt.execute("CREATE INDEX idx_alerts_client ON price_alerts (client_id, customer_email)");
-                }
-            }
-        } catch (SQLException ex) {
-            log.debug("Skipping optional MySQL index check: {}", ex.getMessage());
-        }
-    }
-
-    private int indexCount(Connection conn, String indexName) throws SQLException {
-        String sql = """
-                SELECT COUNT(*) FROM information_schema.statistics
-                WHERE table_schema = DATABASE()
-                  AND table_name = 'price_alerts'
-                  AND index_name = ?
-                """;
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, indexName);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? rs.getInt(1) : 0;
-            }
         }
     }
 }

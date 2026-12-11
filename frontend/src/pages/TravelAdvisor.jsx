@@ -72,7 +72,7 @@ export default function TravelAdvisor({
         <div>
           <h1>BharatAir AI Travel Advisor</h1>
           <p className="page-subtitle">
-            The Java Spring Boot backend computes all fare comparisons, ranges, and recommendations directly from Railway MySQL. The AI layer only interprets your question and explains the verified database results.
+            The Java Spring Boot backend computes all fare comparisons, ranges, and recommendations directly from Embedded Java H2. The AI layer only interprets your question and explains the verified database results.
           </p>
         </div>
       </div>
@@ -80,7 +80,7 @@ export default function TravelAdvisor({
       <section className="finder-card">
         <div className="rec-header">
           <div className="rec-title-wrap"><Sparkles size={18} /><h3>Demo AI — Classroom Presentation Mode</h3></div>
-          <span className="chart-tag">Click any question to query live MySQL</span>
+          <span className="chart-tag">Click any question to query Embedded H2</span>
         </div>
         <div className="demo-pills">
           {DEMO_QUESTIONS.map((demoQ) => (
@@ -159,7 +159,7 @@ export default function TravelAdvisor({
               <strong>Data Period:</strong>{' '}
               {result.data_period ? `${result.data_period.start_date} to ${result.data_period.end_date}` : 'No records'}
               {' · '}
-              <strong>Source:</strong> Historical Railway MySQL records (not live airline inventory)
+              <strong>Source:</strong> Historical Embedded Java H2 records (not live airline inventory)
               {' · '}
               <strong>Mode:</strong> {result.ai_used ? result.ai_provider : 'Deterministic Java Grounded Summary'}
             </p>
@@ -195,7 +195,7 @@ export default function TravelAdvisor({
 
           {alts.length > 0 && (
             <section className="table-card" style={{ marginBottom: 22 }}>
-              <h3>Supporting Cheaper Alternatives Found in MySQL</h3>
+              <h3>Supporting Cheaper Alternatives Found in H2</h3>
               <div className="table-scroll">
                 <table>
                   <thead>
@@ -226,7 +226,7 @@ export default function TravelAdvisor({
           {chartSeries.length > 0 && (
             <section className="chart-container">
               <div className="chart-title">
-                <div><h3>Supporting Fare Trend: {result.resolved_route}</h3><p>Actual Railway MySQL daily min, mean, and max fares (INR)</p></div>
+                <div><h3>Supporting Fare Trend: {result.resolved_route}</h3><p>Actual Embedded Java H2 daily min, mean, and max fares (INR)</p></div>
                 <span className="chart-tag">{chartSeries.length} days</span>
               </div>
               <div className="chart">

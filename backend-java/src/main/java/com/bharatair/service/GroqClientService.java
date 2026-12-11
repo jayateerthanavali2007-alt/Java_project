@@ -21,7 +21,7 @@ public class GroqClientService {
 
     private static final String SYSTEM_PROMPT =
             "You are BharatAir AI Travel Advisor for Indian domestic flights. "
-                    + "Explain the retrieved MySQL analytics clearly in 3-5 concise sentences for a customer. "
+                    + "Explain the retrieved H2 database analytics clearly in 3-5 concise sentences for a customer. "
                     + "STRICT RULES: Use ONLY numbers, routes, airlines, flight numbers, dates, and recommendations present in the JSON context. "
                     + "Never invent fares, schedules, live booking availability, or savings. "
                     + "Explicitly note when data is historical or insufficient, and never guarantee future prices.";
