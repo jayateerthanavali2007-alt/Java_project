@@ -71,3 +71,30 @@
 .kpi-tile small{font-size:12px;color:#64748b}
 @media(max-width:1050px){.kpi-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:680px){.kpi-strip{grid-template-columns:1fr}}
+
+/* Interactive India Route Map */
+.map-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.segmented-toggle{display:inline-flex;background:#eef2ff;padding:4px;border-radius:10px;border:1px solid #e0e7ff}
+.segmented-toggle button{border:0;background:transparent;color:#475569;padding:7px 14px;border-radius:7px;font-size:12px;font-weight:600;transition:.15s}
+.segmented-toggle button.active{background:#4f46e5;color:#fff;box-shadow:0 2px 6px #4f46e533}
+.map-select{border:1px solid #e2e6ef;background:#fff;border-radius:10px;padding:9px 12px;color:#172033;font-size:12px;font-weight:600}
+.route-map-layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr);gap:22px;margin-bottom:22px;align-items:start}
+.map-card{background:#fff;border:1px solid #e8ebf2;border-radius:16px;padding:22px;box-shadow:0 4px 20px #17203305}
+.map-legend{display:flex;gap:12px;align-items:center;font-size:11px;color:#64748b;font-weight:600}
+.map-legend span{display:inline-flex;align-items:center;gap:5px}
+.map-legend i{display:inline-block;width:10px;height:10px;border-radius:50%}
+.india-svg-wrap{width:100%;border-radius:14px;overflow:hidden;border:1px solid #1e293b;background:#0f172a}
+.india-svg{display:block;width:100%;height:auto;max-height:590px}
+.arc-line{transition:stroke-opacity .15s,stroke-width .15s}
+.route-arc-group:hover .arc-line{stroke-opacity:1;stroke-width:2.8}
+.arc-selected{stroke-dasharray:8 5;animation:dashFlow 1.6s linear infinite}
+@keyframes dashFlow{from{stroke-dashoffset:26}to{stroke-dashoffset:0}}
+.hub-pulse{animation:hubPulse 2.2s ease-out infinite;transform-origin:center}
+@keyframes hubPulse{0%{transform:scale(.85);opacity:.38}70%{transform:scale(1.65);opacity:0}100%{transform:scale(1.65);opacity:0}}
+.map-hover-bar{display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px 14px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;font-size:12px;color:#172033}
+.map-inspector{display:flex;flex-direction:column}
+.hub-chip-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:7px;margin-top:8px}
+.hub-chip{border:1px solid #e2e6ef;background:#fafbfe;color:#334155;border-radius:8px;padding:7px 4px;font-size:11px;font-weight:700;transition:.15s}
+.hub-chip:hover{border-color:#6366f1;color:#4f46e5;background:#eef2ff}
+.hub-chip.active{background:#4f46e5;border-color:#4f46e5;color:#fff}
+@media(max-width:1080px){.route-map-layout{grid-template-columns:1fr}}

@@ -1,7 +1,8 @@
-import { BarChart3, Bell, Bot, LayoutDashboard, Leaf, Plane, TrendingUp } from 'lucide-react';
+import { BarChart3, Bell, Bot, LayoutDashboard, Leaf, Map, Plane, TrendingUp } from 'lucide-react';
 
 const items = [
   { id: 'Home', label: 'Home', Icon: LayoutDashboard },
+  { id: 'Route Map', label: 'Route Map', Icon: Map },
   { id: 'Price History', label: 'Price History', Icon: TrendingUp },
   { id: 'Carbon Analytics', label: 'Carbon Analytics', Icon: Leaf },
   { id: 'Data Insights', label: 'Data Insights', Icon: BarChart3 },

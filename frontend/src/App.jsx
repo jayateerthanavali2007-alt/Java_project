@@ -6,6 +6,7 @@ import CarbonAnalytics from './pages/CarbonAnalytics.jsx';
 import DataInsights from './pages/DataInsights.jsx';
 import PriceAlerts from './pages/PriceAlerts.jsx';
 import TravelAdvisor from './pages/TravelAdvisor.jsx';
+import RouteMap from './pages/RouteMap.jsx';
 import {
   getAirfareIndex,
   getApiBaseUrl,
@@ -166,6 +167,7 @@ export default function App() {
 
   const titles = {
     Home: 'BharatAir Index',
+    'Route Map': 'Interactive India Route Map',
     'Price History': 'Price History',
     'Carbon Analytics': 'Carbon Analytics',
     'Data Insights': 'Data Insights',
@@ -211,6 +213,17 @@ export default function App() {
             cheapestDates={cheapestDates}
             alternatives={alternatives}
             loading={loading}
+          />
+        )}
+        {activeTab === 'Route Map' && (
+          <RouteMap
+            defaultOrigin={origin}
+            defaultDestination={destination}
+            onAnalyzeRoute={(from, to) => {
+              setOrigin(from);
+              setDestination(to);
+              setActiveTab('Home');
+            }}
           />
         )}
         {activeTab === 'Price History' && <PriceHistory data={dayData} historyData={historyData} routeCode={`${origin} → ${destination}`} />}
